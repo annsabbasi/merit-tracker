@@ -52,6 +52,7 @@ interface Plan {
     features: string[];
     isPopular: boolean;
     isActive: boolean;
+    subscribers?: number;
 }
 
 interface Subscription {
@@ -93,12 +94,8 @@ export default function Plans() {
     const plans = (data?.plans ?? []) as Plan[];
     const subscriptions = data?.subscriptions ?? [];
 
-    const subscribersByPlan = useMemo(() => {
-        return subscriptions.reduce<Record<string, number>>((acc, subscription) => {
-            acc[subscription.planId] = (acc[subscription.planId] ?? 0) + 1;
-            return acc;
-        }, {});
-    }, [subscriptions]);
+    console.log('plans', plans);
+    console.log('subscriptions', subscriptions);
 
     const planCards = useMemo(() => {
         return plans.map((plan) => {
@@ -109,10 +106,10 @@ export default function Plans() {
             return {
                 ...plan,
                 tier,
-                subscribers: subscribersByPlan[plan.id] ?? 0,
+                subscribers: plan.subscribers ?? 0,
             };
         });
-    }, [plans, subscribersByPlan]);
+    }, [plans]);
 
     const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
     const updatePlanMutation = useUpdateSuperadminPlan();
