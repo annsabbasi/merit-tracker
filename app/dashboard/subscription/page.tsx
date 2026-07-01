@@ -1,10 +1,8 @@
-"use client"
-
 import { Suspense } from "react"
 import { SubscriptionManagement } from "@/components/dashboard/subscription-management"
 import { Skeleton } from "@/components/ui/skeleton"
 
-export default function SubscriptionPage() {
+function SubscriptionPageContent() {
     return (
         <div className="container max-w-6xl mx-auto px-4 md:px-6 lg:px-8 py-10">
             <div className="mb-8">
@@ -13,9 +11,15 @@ export default function SubscriptionPage() {
                     Manage your company's plan and billing
                 </p>
             </div>
-            <Suspense fallback={<Skeleton className="h-96 w-full" />}>
-                <SubscriptionManagement />
-            </Suspense>
+            <SubscriptionManagement />
         </div>
+    )
+}
+
+export default function SubscriptionPage() {
+    return (
+        <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+            <SubscriptionPageContent />
+        </Suspense>
     )
 }

@@ -31,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import { StatsCard } from "@/components/superadmin/stats-card";
 import { useSuperadminUsers } from "@/lib/hooks";
+import { formatDate, formatDateTime, formatRelativeTime } from "@/lib/utils";
 
 interface ManagedUser {
   id: string;
@@ -209,7 +210,7 @@ export default function Users() {
                         {user.role}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{user.lastActive}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(user.lastActive)}</TableCell>
                     <TableCell>
                       <Badge variant="secondary" className={getStatusBadge(user.status)}>
                         {user.status}
