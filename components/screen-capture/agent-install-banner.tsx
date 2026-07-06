@@ -168,9 +168,15 @@ function DownloadDialog({ open, onOpenChange, settings, downloadInfo }: Download
         return `~${Math.round(mb)} MB`
     }
 
-    // Find platform info
+    // Find platform info from downloadInfo array (backend returns
+    // [{ platform, version, downloadUrl, ... }])
     const getPlatformDownloadUrl = (platformId: string) => {
         if (!downloadInfo) return null;
+        if (Array.isArray(downloadInfo)) {
+            return downloadInfo.find(
+                (info) => info.platform?.toUpperCase() === platformId.toUpperCase()
+            )?.downloadUrl ?? null;
+        }
         switch (platformId) {
             case 'WINDOWS': return downloadInfo.windows;
             case 'MAC': return downloadInfo.mac;
@@ -271,8 +277,8 @@ function DownloadDialog({ open, onOpenChange, settings, downloadInfo }: Download
                 </div>
 
                 <div className="flex items-center justify-between text-sm text-muted-foreground border-t pt-4">
-                    <span>Version {downloadInfo?.version || '1.0.0'}</span>
-                    {downloadInfo?.releaseNotes && (
+                    <span>Version {currentVersion}</span>
+                    {(Array.isArray(downloadInfo) ? downloadInfo[0]?.releaseNotes : downloadInfo?.releaseNotes) && (
                         <Button variant="link" size="sm" className="gap-1 p-0 h-auto">
                             Release Notes
                             <ExternalLink className="h-3 w-3" />
