@@ -38,7 +38,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, formatDateTime } from "@/lib/utils";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/request";
 import {
@@ -364,7 +364,7 @@ export default function Companies() {
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Calendar className="w-4 h-4" />
-                  Joined {formatDate(company.createdAt)}
+                  Joined {formatDateTime(company.createdAt)}
                 </div>
                 <div className="pt-3 border-t border-border">
                   <div className="flex items-center justify-between">

@@ -42,11 +42,11 @@ export default function SuperadminLoginPage() {
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
             <span className="text-primary-foreground font-bold text-sm">
-              {settings?.platformName?.charAt(0) || "W"}F
+              {settings?.platformName?.charAt(0) || "M"}T
             </span>
           </div>
           <span className="font-semibold text-foreground">
-            {settings?.platformName || "WorkFlow Pro"}
+            {settings?.platformName || "Merit-Tracker"}
           </span>
         </div>
         <ThemeToggle />

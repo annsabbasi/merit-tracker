@@ -308,7 +308,7 @@ export default function Users() {
                         {user.role}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-muted-foreground">{user.lastActive}</TableCell>
+                    <TableCell className="text-muted-foreground">{formatDateTime(user.lastActive)}</TableCell>
                     <TableCell>
                       <Badge variant="secondary" className={getStatusBadge(user.status)}>
                         {user.status}
