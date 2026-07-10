@@ -51,6 +51,11 @@ import {
 } from "@/lib/hooks/use-time-tracking"
 import { useUsers } from "@/lib/hooks/use-users"
 import {
+  useProjectInvites,
+  useSendProjectInvite,
+  useRevokeProjectInvite,
+} from "@/lib/hooks/use-project-invites"
+import {
   useChatRooms,
   useCreateChatRoom,
   useChatMessages,
@@ -129,6 +134,9 @@ import {
   Eye,
   XCircle,
   AlertCircle,
+  Search,
+  Mail,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 import type { SubProjectStatus, ProjectMemberRole, ProjectStatus, Priority, TaskStatus, SubProjectMemberRole } from "@/lib/types/index"
@@ -148,6 +156,11 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [selectedSubProject, setSelectedSubProject] = useState<string | null>(null)
   const [trackingElapsed, setTrackingElapsed] = useState(0)
   const [activeTab, setActiveTab] = useState("subprojects")
+
+  // Invite states
+  const [memberSearchQuery, setMemberSearchQuery] = useState("")
+  const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteRole, setInviteRole] = useState<ProjectMemberRole>("MEMBER")
 
   // Task dialog states
   const [isAddTaskOpen, setIsAddTaskOpen] = useState(false)
@@ -205,6 +218,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const { data: activeTimer, isLoading: activeTimerLoading } = useActiveTimer()
   const { data: timeSummary } = useProjectTimeSummary(id)
   const { data: users } = useUsers()
+  const { data: pendingInvites, isLoading: invitesLoading } = useProjectInvites(id)
   const { data: chatRooms } = useChatRooms({ projectId: id })
 
   // Get tasks for selected subproject
@@ -237,6 +251,8 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const stopTracking = useStopTimeTracking()
   const createChatRoom = useCreateChatRoom()
   const sendMessage = useSendMessage()
+  const sendProjectInvite = useSendProjectInvite()
+  const revokeProjectInvite = useRevokeProjectInvite()
 
   // Check permissions
   const isAdmin = user?.role === "COMPANY" || user?.role === "QC_ADMIN"
@@ -597,10 +613,58 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
       await addMembers.mutateAsync({ id, userIds: [userId] })
       toast.success("Member added!")
       setIsAddMemberOpen(false)
+      setMemberSearchQuery("")
     } catch (error) {
       toast.error("Failed to add member")
     }
   }
+
+  // Send project invitation
+  const handleSendInvite = async () => {
+    if (!inviteEmail.trim()) {
+      toast.error("Please enter an email address")
+      return
+    }
+    try {
+      await sendProjectInvite.mutateAsync({
+        projectId: id,
+        email: inviteEmail.trim(),
+        role: inviteRole,
+      })
+      setInviteEmail("")
+      setInviteRole("MEMBER")
+    } catch (error) {
+      // error handled by hook
+    }
+  }
+
+  // Revoke pending invite
+  const handleRevokeInvite = async (inviteId: string) => {
+    try {
+      await revokeProjectInvite.mutateAsync({ projectId: id, inviteId })
+    } catch (error) {
+      // error handled by hook
+    }
+  }
+
+  // Filter non-members by search query
+  const filteredNonMembers = memberSearchQuery.trim()
+    ? nonMembers.filter(u => {
+        const q = memberSearchQuery.toLowerCase()
+        return (
+          u.firstName?.toLowerCase().includes(q) ||
+          u.lastName?.toLowerCase().includes(q) ||
+          u.email?.toLowerCase().includes(q) ||
+          `${u.firstName} ${u.lastName}`.toLowerCase().includes(q)
+        )
+      })
+    : []
+
+  // Check if typed email looks valid and isn't already a member/invited
+  const isValidEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(memberSearchQuery.trim())
+  const isAlreadyMember = project?.members?.some((m: any) => m.user?.email === memberSearchQuery.trim())
+  const isAlreadyInvited = pendingInvites?.some((inv: any) => inv.email === memberSearchQuery.trim())
+  const showInviteOption = isValidEmail && filteredNonMembers.length === 0 && !isAlreadyMember && !isAlreadyInvited
 
   // Remove member from project
   const handleRemoveMember = async (userId: string) => {
@@ -1796,47 +1860,169 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
           <div className="flex items-center justify-between">
             <h3 className="text-lg font-semibold text-foreground">Project Team</h3>
             {canManageProject && (
-              <Dialog open={isAddMemberOpen} onOpenChange={setIsAddMemberOpen}>
+              <Dialog open={isAddMemberOpen} onOpenChange={(open) => {
+                setIsAddMemberOpen(open)
+                if (!open) {
+                  setMemberSearchQuery("")
+                  setInviteEmail("")
+                }
+              }}>
                 <DialogTrigger asChild>
                   <Button size="sm">
                     <UserPlus className="h-4 w-4 mr-2" />
                     Add Member
                   </Button>
                 </DialogTrigger>
-                <DialogContent>
+                <DialogContent className="sm:max-w-md">
                   <DialogHeader>
                     <DialogTitle>Add Team Member</DialogTitle>
-                    <DialogDescription>Add a company member to this project</DialogDescription>
+                    <DialogDescription>
+                      Search existing users or invite someone by email
+                    </DialogDescription>
                   </DialogHeader>
-                  <div className="space-y-4 pt-4 max-h-96 overflow-y-auto">
-                    {nonMembers.length > 0 ? (
-                      nonMembers.map((u) => (
-                        <div
-                          key={u.id}
-                          className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted cursor-pointer"
-                          onClick={() => handleAddMember(u.id)}
-                        >
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={u.avatar || ""} />
-                              <AvatarFallback>
-                                {u.firstName?.[0]}{u.lastName?.[0]}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div>
-                              <p className="font-medium">
-                                {u.firstName} {u.lastName}
+
+                  {/* Search Input */}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search by name or email..."
+                      value={memberSearchQuery}
+                      onChange={(e) => setMemberSearchQuery(e.target.value)}
+                      className="pl-9"
+                      autoFocus
+                    />
+                    {memberSearchQuery && (
+                      <button
+                        onClick={() => setMemberSearchQuery("")}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Results */}
+                  <div className="max-h-72 overflow-y-auto space-y-1">
+                    {memberSearchQuery.trim() ? (
+                      <>
+                        {/* Matching registered users */}
+                        {filteredNonMembers.length > 0 && (
+                          <>
+                            <p className="text-xs font-medium text-muted-foreground px-1 py-1.5">Registered Users</p>
+                            {filteredNonMembers.map((u) => (
+                              <div
+                                key={u.id}
+                                className="flex items-center justify-between p-2.5 rounded-lg border hover:bg-muted/50 cursor-pointer transition-colors"
+                                onClick={() => handleAddMember(u.id)}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <Avatar className="h-9 w-9">
+                                    <AvatarImage src={u.avatar || ""} />
+                                    <AvatarFallback className="text-xs">
+                                      {u.firstName?.[0]}{u.lastName?.[0]}
+                                    </AvatarFallback>
+                                  </Avatar>
+                                  <div>
+                                    <p className="font-medium text-sm">
+                                      {u.firstName} {u.lastName}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">{u.email}</p>
+                                  </div>
+                                </div>
+                                <Button variant="ghost" size="sm" className="h-7 text-xs">
+                                  <UserPlus className="h-3 w-3 mr-1" />
+                                  Add
+                                </Button>
+                              </div>
+                            ))}
+                          </>
+                        )}
+
+                        {/* Show invite by email option */}
+                        {showInviteOption && (
+                          <div className="mt-2 p-3 rounded-lg border border-dashed border-primary/40 bg-primary/5">
+                            <div className="flex items-center gap-2 mb-2">
+                              <Mail className="h-4 w-4 text-primary" />
+                              <p className="text-sm font-medium">
+                                Invite <span className="text-primary">{memberSearchQuery.trim()}</span>
                               </p>
-                              <p className="text-sm text-muted-foreground">{u.email}</p>
+                            </div>
+                            <p className="text-xs text-muted-foreground mb-3">
+                              This person isn't registered yet. Send them an invitation email to join this project.
+                            </p>
+                            <div className="flex gap-2">
+                              <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as ProjectMemberRole)}>
+                                <SelectTrigger className="w-28 h-8 text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="MEMBER">Member</SelectItem>
+                                  <SelectItem value="QC_ADMIN">QC Admin</SelectItem>
+                                  <SelectItem value="LEAD">Lead</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                size="sm"
+                                className="h-8 text-xs flex-1"
+                                disabled={sendProjectInvite.isPending}
+                                onClick={() => {
+                                  setInviteEmail(memberSearchQuery.trim())
+                                  sendProjectInvite.mutate(
+                                    { projectId: id, email: memberSearchQuery.trim(), role: inviteRole },
+                                    {
+                                      onSuccess: () => {
+                                        setMemberSearchQuery("")
+                                        setInviteEmail("")
+                                      }
+                                    }
+                                  )
+                                }}
+                              >
+                                {sendProjectInvite.isPending ? (
+                                  <Loader2 className="h-3 w-3 mr-1 animate-spin" />
+                                ) : (
+                                  <Send className="h-3 w-3 mr-1" />
+                                )}
+                                Send Invite
+                              </Button>
                             </div>
                           </div>
-                          <Badge variant="outline">{u.role?.replace("_", " ")}</Badge>
-                        </div>
-                      ))
+                        )}
+
+                        {/* Already a member message */}
+                        {isAlreadyMember && (
+                          <p className="text-center text-sm text-muted-foreground py-3">
+                            This user is already a project member.
+                          </p>
+                        )}
+
+                        {/* Already invited message */}
+                        {isAlreadyInvited && (
+                          <p className="text-center text-sm text-muted-foreground py-3">
+                            An invitation has already been sent to this email.
+                          </p>
+                        )}
+
+                        {/* No results and not a valid email */}
+                        {filteredNonMembers.length === 0 && !showInviteOption && !isAlreadyMember && !isAlreadyInvited && (
+                          <div className="text-center py-6">
+                            <Users className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+                            <p className="text-sm text-muted-foreground">
+                              No matching users found.
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              Type a full email address to send an invitation.
+                            </p>
+                          </div>
+                        )}
+                      </>
                     ) : (
-                      <p className="text-center text-muted-foreground py-4">
-                        All company members are already in this project
-                      </p>
+                      <div className="text-center py-8">
+                        <Search className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                        <p className="text-sm text-muted-foreground">
+                          Start typing to search users or enter an email to invite
+                        </p>
+                      </div>
                     )}
                   </div>
                 </DialogContent>
@@ -1950,6 +2136,63 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
               <Users className="h-12 w-12 mx-auto text-muted-foreground" />
               <p className="mt-4 text-muted-foreground">No team members yet</p>
             </Card>
+          )}
+
+          {/* Pending Invitations */}
+          {canManageProject && pendingInvites && pendingInvites.length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-lg font-semibold text-foreground mb-3 flex items-center gap-2">
+                <Mail className="h-5 w-5 text-muted-foreground" />
+                Pending Invitations
+                <Badge variant="secondary" className="text-xs">
+                  {pendingInvites.length}
+                </Badge>
+              </h3>
+              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                {pendingInvites.map((invite: any) => (
+                  <Card key={invite.id} className="border-dashed">
+                    <CardContent className="p-4">
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center">
+                            <Mail className="h-5 w-5 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="font-medium text-foreground text-sm truncate">
+                              {invite.email}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              Invited {new Date(invite.createdAt).toLocaleDateString()}
+                            </p>
+                          </div>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive shrink-0"
+                          onClick={() => handleRevokeInvite(invite.id)}
+                          disabled={revokeProjectInvite.isPending}
+                          title="Revoke invitation"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </div>
+                      <div className="flex items-center gap-2 mt-3">
+                        <Badge variant="outline" className="text-xs">
+                          {invite.role?.replace("_", " ") || "MEMBER"}
+                        </Badge>
+                        <Badge variant="secondary" className="text-xs bg-yellow-500/10 text-yellow-600 border-yellow-500/20">
+                          Pending
+                        </Badge>
+                        <span className="text-xs text-muted-foreground ml-auto">
+                          Expires {new Date(invite.expiresAt).toLocaleDateString()}
+                        </span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
           )}
         </TabsContent>
 

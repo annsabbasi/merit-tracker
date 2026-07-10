@@ -2,8 +2,9 @@
 "use client"
 
 import type React from "react"
-import { useState } from "react"
+import { useState, useEffect, Suspense } from "react"
 import Link from "next/link"
+import { useSearchParams } from "next/navigation"
 import { useRegisterCompany, useRegisterUser } from "@/lib/hooks"
 import { getErrorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
@@ -12,11 +13,28 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ThemeToggle } from "@/components/theme-toggle"
-import { Loader2, Building2, User, AlertCircle, Sparkles } from "lucide-react"
+import { Loader2, Building2, User, AlertCircle, Sparkles, FolderKanban } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { usePlatformSettings } from "@/lib/hooks/use-platform-settings"
+import { useVerifyProjectInvite } from "@/lib/hooks/use-project-invites"
 
 export default function RegisterPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    }>
+      <RegisterPageContent />
+    </Suspense>
+  )
+}
+
+function RegisterPageContent() {
+  const searchParams = useSearchParams()
+  const inviteToken = searchParams.get('inviteToken') || ''
+  const { data: inviteData, isLoading: inviteLoading } = useVerifyProjectInvite(inviteToken)
+
   const { data: settings } = usePlatformSettings()
   const [error, setError] = useState("")
   const [registerType, setRegisterType] = useState<"company" | "user">("company")
@@ -35,6 +53,17 @@ export default function RegisterPage() {
   const registerUserMutation = useRegisterUser()
 
   const isLoading = registerCompanyMutation.isPending || registerUserMutation.isPending
+
+  useEffect(() => {
+    if (inviteData) {
+      setRegisterType('user')
+      setFormData(prev => ({
+        ...prev,
+        email: inviteData.email,
+        companyCode: inviteData.companyCode,
+      }))
+    }
+  }, [inviteData])
   const mutationError = registerCompanyMutation.error || registerUserMutation.error
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -87,6 +116,7 @@ export default function RegisterPage() {
         lastName: formData.lastName.trim(),
         companyCode: formData.companyCode.trim(),
         phone: formData.phone.trim() || undefined,
+        inviteToken: inviteToken || undefined,
       })
     }
   }
@@ -244,6 +274,19 @@ export default function RegisterPage() {
                 </TabsContent>
 
                 <TabsContent value="user" className="space-y-4 mt-0">
+                  {inviteData && (
+                    <div className="p-3 rounded-lg bg-primary/10 border border-primary/20 flex items-start gap-2 text-sm">
+                      <FolderKanban className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                      <div>
+                        <span className="text-primary font-medium">
+                          You've been invited to join &ldquo;{inviteData.projectName}&rdquo; at {inviteData.companyName}
+                        </span>
+                        <p className="text-muted-foreground text-xs mt-0.5">
+                          Complete your registration below to accept the invitation.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                   <div className="space-y-2">
                     <Label htmlFor="user-company-code-reg">Company Code</Label>
                     <Input
@@ -251,11 +294,14 @@ export default function RegisterPage() {
                       placeholder="Enter company code"
                       value={formData.companyCode}
                       onChange={(e) => updateForm("companyCode", e.target.value)}
-                      disabled={isLoading}
+                      disabled={isLoading || !!inviteData}
+                      readOnly={!!inviteData}
                       required={registerType === "user"}
                       autoComplete="off"
                     />
-                    <p className="text-xs text-muted-foreground">Get this code from your company administrator</p>
+                    <p className="text-xs text-muted-foreground">
+                      {inviteData ? 'Auto-filled from invitation' : 'Get this code from your company administrator'}
+                    </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
@@ -291,7 +337,8 @@ export default function RegisterPage() {
                       placeholder="you@example.com"
                       value={formData.email}
                       onChange={(e) => updateForm("email", e.target.value)}
-                      disabled={isLoading}
+                      disabled={isLoading || !!inviteData}
+                      readOnly={!!inviteData}
                       required
                       autoComplete="email"
                     />
