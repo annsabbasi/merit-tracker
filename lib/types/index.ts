@@ -133,6 +133,7 @@ export interface RegisterUserRequest {
     lastName: string;
     companyCode: string;
     phone?: string;
+    inviteToken?: string;
 }
 
 // ============ USER TYPES ============
