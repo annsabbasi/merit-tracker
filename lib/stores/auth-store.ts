@@ -29,19 +29,16 @@ export const useAuthStore = create<AuthState>()(
             rememberMe: false,
 
             login: (token, user, company, subscription, rememberMe = false) => {
-                if (rememberMe) {
-                    localStorage.setItem('authToken', token);
-                    sessionStorage.removeItem('authToken');
-                } else {
-                    sessionStorage.setItem('authToken', token);
-                    localStorage.removeItem('authToken');
-                }
+                // Always store token in localStorage for cross-tab persistence
+                localStorage.setItem('authToken', token);
+                sessionStorage.removeItem('authToken');
                 set({ token, user, company, subscription, isAuthenticated: true, rememberMe });
             },
 
             logout: () => {
                 localStorage.removeItem('authToken');
                 sessionStorage.removeItem('authToken');
+                localStorage.removeItem('auth-storage');
                 set({
                     token: null,
                     user: null,

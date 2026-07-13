@@ -10,23 +10,34 @@ import { Loader2 } from "lucide-react"
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter()
-  const { isAuthenticated, token, user } = useAuthStore()
+  const { isAuthenticated, token } = useAuthStore()
   const [isChecking, setIsChecking] = useState(true)
 
   useEffect(() => {
-    // Check if token exists in storage
-    const storedToken =
-      typeof window !== 'undefined'
-        ? localStorage.getItem('authToken') || sessionStorage.getItem('authToken')
+    // Wait a tick for Zustand persist to rehydrate from localStorage
+    const checkAuth = () => {
+      const storeState = useAuthStore.getState()
+      const storedToken = typeof window !== 'undefined'
+        ? localStorage.getItem('authToken')
         : null
 
-    const hasAuth = isAuthenticated || !!storedToken || !!token
+      const hasAuth = storeState.isAuthenticated || !!storeState.token || !!storedToken
 
-    if (!hasAuth) {
-      router.push("/login")
-    } else {
-      setIsChecking(false)
+      if (!hasAuth) {
+        router.push("/login")
+      } else {
+        // If we have a stored token but store isn't authenticated yet,
+        // sync the store state
+        if (storedToken && !storeState.isAuthenticated) {
+          useAuthStore.setState({ token: storedToken, isAuthenticated: true })
+        }
+        setIsChecking(false)
+      }
     }
+
+    // Use a small delay to allow Zustand persist to rehydrate
+    const timer = setTimeout(checkAuth, 50)
+    return () => clearTimeout(timer)
   }, [isAuthenticated, token, router])
 
   if (isChecking) {

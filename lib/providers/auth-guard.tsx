@@ -31,25 +31,29 @@ export function AuthGuard({ children }: AuthGuardProps) {
     const { isAuthenticated, token } = useAuthStore();
 
     useEffect(() => {
-        // Check if token exists in storage on mount
-        const storedToken =
-            localStorage.getItem('authToken') || sessionStorage.getItem('authToken');
+        // Wait a tick for Zustand persist to rehydrate from localStorage
+        const timer = setTimeout(() => {
+            const storeState = useAuthStore.getState();
+            const storedToken = localStorage.getItem('authToken');
 
-        const hasAuth = isAuthenticated || !!storedToken || !!token;
-        const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route));
-        const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
+            const hasAuth = storeState.isAuthenticated || !!storeState.token || !!storedToken;
+            const isPublicRoute = publicRoutes.some((route) => pathname.startsWith(route));
+            const isAuthRoute = authRoutes.some((route) => pathname.startsWith(route));
 
-        // If on auth route and authenticated, redirect to dashboard
-        if (isAuthRoute && hasAuth) {
-            router.replace('/dashboard');
-            return;
-        }
+            // If on auth route and authenticated, redirect to dashboard
+            if (isAuthRoute && hasAuth) {
+                router.replace('/dashboard');
+                return;
+            }
 
-        // If on protected route and not authenticated, redirect to login
-        if (!isPublicRoute && !hasAuth) {
-            router.replace('/login');
-            return;
-        }
+            // If on protected route and not authenticated, redirect to login
+            if (!isPublicRoute && !hasAuth) {
+                router.replace('/login');
+                return;
+            }
+        }, 50);
+
+        return () => clearTimeout(timer);
     }, [isAuthenticated, token, pathname, router]);
 
     return <>{children}</>;
