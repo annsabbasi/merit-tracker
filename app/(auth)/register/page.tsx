@@ -33,11 +33,14 @@ export default function RegisterPage() {
 function RegisterPageContent() {
   const searchParams = useSearchParams()
   const inviteToken = searchParams.get('inviteToken') || ''
+  const companyCodeParam = searchParams.get('companyCode') || ''
   const { data: inviteData, isLoading: inviteLoading } = useVerifyProjectInvite(inviteToken)
 
   const { data: settings } = usePlatformSettings()
   const [error, setError] = useState("")
-  const [registerType, setRegisterType] = useState<"company" | "user">("company")
+  const [registerType, setRegisterType] = useState<"company" | "user">(
+    companyCodeParam || inviteToken ? "user" : "company"
+  )
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
@@ -45,7 +48,7 @@ function RegisterPageContent() {
     password: "",
     confirmPassword: "",
     companyName: "",
-    companyCode: "",
+    companyCode: companyCodeParam,
     phone: "",
   })
 
@@ -294,13 +297,13 @@ function RegisterPageContent() {
                       placeholder="Enter company code"
                       value={formData.companyCode}
                       onChange={(e) => updateForm("companyCode", e.target.value)}
-                      disabled={isLoading || !!inviteData}
-                      readOnly={!!inviteData}
+                      disabled={isLoading || !!inviteData || !!companyCodeParam}
+                      readOnly={!!inviteData || !!companyCodeParam}
                       required={registerType === "user"}
                       autoComplete="off"
                     />
                     <p className="text-xs text-muted-foreground">
-                      {inviteData ? 'Auto-filled from invitation' : 'Get this code from your company administrator'}
+                      {inviteData ? 'Auto-filled from invitation' : companyCodeParam ? 'Auto-filled from invite linkk' : 'Get this code from your company administrator'}
                     </p>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
