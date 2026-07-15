@@ -1,7 +1,7 @@
 // app/dashboard/projects/page.tsx
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useProjects, useCreateProject } from "@/lib/hooks/use-projects"
@@ -55,6 +55,16 @@ export default function ProjectsPage() {
   const [statusFilter, setStatusFilter] = useState<string>("all")
   const [departmentFilter, setDepartmentFilter] = useState<string>("all")
   const [isCreateOpen, setIsCreateOpen] = useState(false)
+
+  // Deep link: /dashboard/projects?create=1 opens the create dialog
+  // (used by the dashboard Quick Actions)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("create") === "1") {
+      setIsCreateOpen(true)
+      window.history.replaceState(null, "", "/dashboard/projects")
+    }
+  }, [])
 
   // Form state for creating project
   const [formData, setFormData] = useState({

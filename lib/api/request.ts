@@ -67,6 +67,19 @@ instance.interceptors.response.use(
             message: error.message,
         });
 
+        // Handle 403 subscription lockout — the backend guard tags these
+        // errors with a code so they can't be confused with role/permission 403s
+        if (error.response?.status === 403) {
+            const code = error.response?.data?.code;
+            if (
+                (code === 'SUBSCRIPTION_EXPIRED' || code === 'COMPANY_INACTIVE') &&
+                typeof window !== 'undefined' &&
+                !window.location.pathname.startsWith('/dashboard/subscription')
+            ) {
+                window.location.href = '/dashboard/subscription?expired=1';
+            }
+        }
+
         // Handle 401 Unauthorized
         if (error.response?.status === 401) {
             const auth = useAuthStore.getState();

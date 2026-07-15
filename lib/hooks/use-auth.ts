@@ -60,7 +60,7 @@ export function useRegisterCompany() {
             queryClient.clear();
 
             // Show success message
-            toast.success(`${res.company.name} registered successfully! Your 3-day trial has started. Please login to continue.`);
+            toast.success(`${res.company.name} registered successfully! Your free trial has started. Please login to continue.`);
 
             // Redirect to login
             router.push('/login');
@@ -141,6 +141,12 @@ export function useCompanyUserStats() {
                 maxUsers: number;
                 percentUsed: number;
                 canAddMore: boolean;
+                storage?: {
+                    usedBytes: number;
+                    limitBytes: number;
+                    limitGB: number;
+                    percentUsed: number;
+                };
             }>('/auth/company-stats');
             return data;
         },

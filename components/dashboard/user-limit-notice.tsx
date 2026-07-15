@@ -37,7 +37,7 @@ export function UserLimitNotice() {
                         : "Your company is approaching the user limit. Consider upgrading your plan to avoid disruptions."}
                 </p>
                 <Button asChild size="sm" variant={isCritical ? "default" : "outline"}>
-                    <Link href="/dashboard/manage">
+                    <Link href="/dashboard/subscription">
                         {isCritical ? "Upgrade Plan Now" : "View Plans"}
                     </Link>
                 </Button>

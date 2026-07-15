@@ -5,15 +5,29 @@ import { toast } from 'sonner';
 export interface Plan {
     id: string;
     name: string;
-    description?: string;
+    description?: string | null;
     monthlyPrice: number;
     yearlyPrice: number;
     userLimit: number;
+    storageLimit?: number;
+    isPopular?: boolean;
     features: string[];
+}
+
+export interface BillingTransaction {
+    id: string;
+    planName: string;
+    amount: number;
+    status: string;
+    billingCycle: string;
+    paymentMethod?: string | null;
+    description?: string | null;
+    createdAt: string;
 }
 
 export const planKeys = {
     all: ['subscription', 'plans'] as const,
+    transactions: ['subscription', 'transactions'] as const,
 };
 
 export function usePlans() {
@@ -21,6 +35,14 @@ export function usePlans() {
         queryKey: planKeys.all,
         queryFn: () => api.get<Plan[]>('/auth/subscription/plans'),
         staleTime: 10 * 60 * 1000,
+    });
+}
+
+export function useBillingHistory() {
+    return useQuery({
+        queryKey: planKeys.transactions,
+        queryFn: () => api.get<BillingTransaction[]>('/auth/subscription/transactions'),
+        staleTime: 60 * 1000,
     });
 }
 

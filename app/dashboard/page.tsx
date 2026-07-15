@@ -345,13 +345,13 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-2">
             <Button variant="outline" className="w-full justify-start bg-transparent" asChild>
-              <Link href="/dashboard/projects/new">
+              <Link href="/dashboard/projects?create=1">
                 <FolderKanban className="h-4 w-4 mr-2" />
                 Create New Project
               </Link>
             </Button>
             <Button variant="outline" className="w-full justify-start bg-transparent" asChild>
-              <Link href="/dashboard/sops/new">
+              <Link href="/dashboard/sops?create=1">
                 <FileVideo className="h-4 w-4 mr-2" />
                 Upload SOP
               </Link>

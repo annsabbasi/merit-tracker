@@ -1,7 +1,7 @@
 // app/dashboard/manage/page.tsx
 "use client"
 
-import { useState, Suspense } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { useMyCompany, useCompanyStats } from "@/lib/hooks/use-companies"
 import { useUsers, useUpdateUserRole, useDeactivateUser, useActivateUser, useLeaderboard } from "@/lib/hooks/use-users"
@@ -89,6 +89,15 @@ export default function ManagePage() {
   const { user } = useAuthStore()
   const [activeTab, setActiveTab] = useState("overview")
   const [searchQuery, setSearchQuery] = useState("")
+
+  // Deep link: /dashboard/manage?tab=users|departments|pending|activity|subscription
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab")
+    const validTabs = ["overview", "users", "departments", "pending", "activity", "subscription"]
+    if (tab && validTabs.includes(tab)) {
+      setActiveTab(tab)
+    }
+  }, [])
 
   // Dialog states
   const [isCreateDeptOpen, setIsCreateDeptOpen] = useState(false)

@@ -1,7 +1,7 @@
 // app/dashboard/sops/page.tsx
 "use client"
 
-import { useState, useRef, useCallback } from "react"
+import { useState, useRef, useCallback, useEffect } from "react"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import {
   useSops,
@@ -87,6 +87,16 @@ export default function SOPsPage() {
   const [rejectionReason, setRejectionReason] = useState("")
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Deep link: /dashboard/sops?create=1 opens the upload dialog
+  // (used by the dashboard Quick Actions)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get("create") === "1") {
+      setIsUploadOpen(true)
+      window.history.replaceState(null, "", "/dashboard/sops")
+    }
+  }, [])
   const thumbnailInputRef = useRef<HTMLInputElement>(null)
 
   // Form state

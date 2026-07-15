@@ -53,6 +53,19 @@ import {
   Loader2,
   CheckCheck,
   Inbox,
+  Camera,
+  Clock,
+  Monitor,
+  Layers,
+  Users,
+  ShieldCheck,
+  Trophy,
+  Award,
+  Flame,
+  MinusCircle,
+  PlusCircle,
+  Eye,
+  RotateCcw,
 } from "lucide-react"
 import Link from "next/link"
 import { toast } from "sonner"
@@ -147,6 +160,120 @@ export default function NotificationsPage() {
       bg: "bg-gray-500/10",
       label: "System"
     },
+    SCREENSHOT_DELETED: {
+      icon: Camera,
+      color: "text-red-500",
+      bg: "bg-red-500/10",
+      label: "Screenshot Deleted"
+    },
+    TIME_DEDUCTED: {
+      icon: Clock,
+      color: "text-red-500",
+      bg: "bg-red-500/10",
+      label: "Time Deducted"
+    },
+    AGENT_OFFLINE: {
+      icon: Monitor,
+      color: "text-orange-500",
+      bg: "bg-orange-500/10",
+      label: "Agent Offline"
+    },
+    AGENT_INSTALLED: {
+      icon: Monitor,
+      color: "text-green-500",
+      bg: "bg-green-500/10",
+      label: "Agent Installed"
+    },
+    SUBPROJECT_ASSIGNMENT: {
+      icon: Layers,
+      color: "text-purple-500",
+      bg: "bg-purple-500/10",
+      label: "Sub-Project Assignment"
+    },
+    SUBPROJECT_MEMBER_ADDED: {
+      icon: Users,
+      color: "text-blue-500",
+      bg: "bg-blue-500/10",
+      label: "Added to Sub-Project"
+    },
+    SUBPROJECT_QC_HEAD_ASSIGNED: {
+      icon: ShieldCheck,
+      color: "text-indigo-500",
+      bg: "bg-indigo-500/10",
+      label: "QC Head Assigned"
+    },
+    TASK_CREATED: {
+      icon: ClipboardList,
+      color: "text-blue-500",
+      bg: "bg-blue-500/10",
+      label: "Task Created"
+    },
+    TASK_COMPLETED: {
+      icon: CheckCircle2,
+      color: "text-green-500",
+      bg: "bg-green-500/10",
+      label: "Task Completed"
+    },
+    TASK_REASSIGNED: {
+      icon: RotateCcw,
+      color: "text-orange-500",
+      bg: "bg-orange-500/10",
+      label: "Task Reassigned"
+    },
+    TASK_SUBMITTED_FOR_REVIEW: {
+      icon: Eye,
+      color: "text-cyan-500",
+      bg: "bg-cyan-500/10",
+      label: "Pending Review"
+    },
+    TASK_APPROVED: {
+      icon: CheckCheck,
+      color: "text-green-500",
+      bg: "bg-green-500/10",
+      label: "Task Approved"
+    },
+    TASK_REJECTED: {
+      icon: XCircle,
+      color: "text-red-500",
+      bg: "bg-red-500/10",
+      label: "Task Rejected"
+    },
+    TASK_REVISION_REQUESTED: {
+      icon: RotateCcw,
+      color: "text-yellow-500",
+      bg: "bg-yellow-500/10",
+      label: "Revision Requested"
+    },
+    LEADERBOARD_RANK_CHANGED: {
+      icon: Trophy,
+      color: "text-amber-500",
+      bg: "bg-amber-500/10",
+      label: "Rank Changed"
+    },
+    ACHIEVEMENT_EARNED: {
+      icon: Award,
+      color: "text-amber-500",
+      bg: "bg-amber-500/10",
+      label: "Achievement"
+    },
+    STREAK_MILESTONE: {
+      icon: Flame,
+      color: "text-orange-500",
+      bg: "bg-orange-500/10",
+      label: "Streak Milestone"
+    },
+    POINTS_AWARDED: {
+      icon: PlusCircle,
+      color: "text-green-500",
+      bg: "bg-green-500/10",
+      label: "Points Awarded"
+    },
+    POINTS_DEDUCTED: {
+      icon: MinusCircle,
+      color: "text-red-500",
+      bg: "bg-red-500/10",
+      label: "Points Deducted"
+    },
   }
 
   // Handlers
@@ -203,24 +330,72 @@ export default function NotificationsPage() {
     return date.toLocaleDateString()
   }
 
-  // Get link from notification metadata
+  // Get link from notification type + metadata.
+  // Every returned path must be a real route — no dead links.
   const getNotificationLink = (notification: Notification): string | null => {
-    const metadata = notification.metadata as Record<string, any> | null
-
-    if (!metadata) return null
+    const metadata = (notification.metadata as Record<string, any> | null) || {}
+    const projectLink = metadata.projectId
+      ? `/dashboard/projects/${metadata.projectId}`
+      : null
 
     switch (notification.type) {
       case "PROJECT_ASSIGNMENT":
-        return metadata.projectId ? `/dashboard/projects/${metadata.projectId}` : null
+        return projectLink ?? "/dashboard/projects"
+
+      case "SUBPROJECT_ASSIGNMENT":
+      case "SUBPROJECT_MEMBER_ADDED":
+      case "SUBPROJECT_QC_HEAD_ASSIGNED":
+        return projectLink ?? "/dashboard/my-tasks"
+
       case "TASK_ASSIGNMENT":
-        return metadata.subProjectId ? `/dashboard/tasks` : null
+      case "TASK_CREATED":
+      case "TASK_REASSIGNED":
+      case "TASK_COMPLETED":
+      case "TASK_APPROVED":
+      case "TASK_REJECTED":
+      case "TASK_REVISION_REQUESTED":
+      case "POINTS_AWARDED":
+      case "POINTS_DEDUCTED":
+        return "/dashboard/my-tasks"
+
+      case "TASK_SUBMITTED_FOR_REVIEW":
+        return "/dashboard/qc-review"
+
       case "SOP_APPROVAL":
       case "SOP_REJECTION":
-        return metadata.sopId ? `/dashboard/sops` : null
+        return "/dashboard/sops"
+
       case "CHAT_MESSAGE":
-        return metadata.chatRoomId ? `/dashboard/chat` : null
+        return projectLink ?? "/dashboard/projects"
+
       case "DEPARTMENT_ASSIGNMENT":
-        return `/dashboard/manage?tab=departments`
+        return metadata.departmentId
+          ? `/dashboard/departments/${metadata.departmentId}`
+          : "/dashboard/departments"
+
+      case "ROLE_CHANGE":
+        return "/dashboard/profile"
+
+      case "LEADERBOARD_RANK_CHANGED":
+      case "ACHIEVEMENT_EARNED":
+      case "STREAK_MILESTONE":
+        return "/dashboard/leaderboard"
+
+      case "SCREENSHOT_DELETED":
+      case "TIME_DEDUCTED":
+      case "AGENT_OFFLINE":
+      case "AGENT_INSTALLED":
+        return "/dashboard/settings/screen-capture"
+
+      case "SYSTEM": {
+        // Subscription/billing notices go to the subscription page
+        const text = `${notification.title} ${notification.message}`.toLowerCase()
+        if (/subscription|trial|payment|renew|plan/.test(text)) {
+          return "/dashboard/subscription"
+        }
+        return null
+      }
+
       default:
         return null
     }

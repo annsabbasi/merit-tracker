@@ -316,7 +316,7 @@ function SubscriptionsContent() {
                             setNewPlanId(sub.planId);
                             setIsChangePlanOpen(true);
                           }}>Change Plan</DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => router.push(`/superadmin/transactions?companyId=${sub.companyId}`)}>
+                          <DropdownMenuItem onClick={() => router.push(`/superadmin/transactions?search=${encodeURIComponent(sub.company)}`)}>
                             View Invoices
                           </DropdownMenuItem>
                           {sub.uiStatus !== "cancelled" && (

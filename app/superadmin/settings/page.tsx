@@ -295,6 +295,19 @@ export default function Settings() {
                       type="password"
                     />
                   </div>
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="stripe-webhook-secret">Stripe Webhook Secret</Label>
+                    <Input
+                      id="stripe-webhook-secret"
+                      value={form.stripeWebhookSecret || ""}
+                      onChange={(e) => setForm({ ...form, stripeWebhookSecret: e.target.value })}
+                      type="password"
+                      placeholder="whsec_..."
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      From your Stripe Dashboard → Developers → Webhooks. Used to verify payment events (renewals, failed payments) sent by Stripe.
+                    </p>
+                  </div>
                 </div>
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 rounded-lg border border-border">
@@ -317,7 +330,7 @@ export default function Settings() {
                   <div className="flex items-center justify-between p-4 rounded-lg border border-border">
                     <div>
                       <p className="font-medium">Auto-retry Failed Payments</p>
-                      <p className="text-sm text-muted-foreground">Automatically retry failed payments</p>
+                      <p className="text-sm text-muted-foreground">On: Stripe retries failed renewal charges and the company keeps access meanwhile. Off: access is cut off immediately on a failed payment.</p>
                     </div>
                     <Switch
                       checked={form.autoRetryFailedPayments}
@@ -327,7 +340,7 @@ export default function Settings() {
                   <div className="flex items-center justify-between p-4 rounded-lg border border-border">
                     <div>
                       <p className="font-medium">Invoice Generation</p>
-                      <p className="text-sm text-muted-foreground">Automatically generate invoices</p>
+                      <p className="text-sm text-muted-foreground">Email a payment receipt with the Stripe invoice link to the company admin after every successful payment</p>
                     </div>
                     <Switch
                       checked={form.autoInvoiceGeneration}

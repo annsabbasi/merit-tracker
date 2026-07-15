@@ -6,6 +6,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { useLogout, useMyCompany } from "@/lib/hooks"
+import { useSubscriptionStatus } from "@/lib/hooks/use-auth"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import {
   LayoutDashboard,
@@ -24,7 +25,9 @@ import {
   ClipboardCheck,
   Target, // Added for Profile
   Zap,
+  CreditCard,
 } from "lucide-react"
+import type { LucideIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -32,7 +35,12 @@ import { ThemeToggle } from "@/components/theme-toggle"
 import { useState } from "react"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 
-const navigation = [
+const navigation: Array<{
+  name: string
+  href: string
+  icon: LucideIcon
+  companyOnly?: boolean
+}> = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Department", href: "/dashboard/departments", icon: Users },
   { name: "Projects", href: "/dashboard/projects", icon: FolderKanban },
@@ -43,6 +51,8 @@ const navigation = [
   { name: "Agent Details", href: "/dashboard/settings/screen-capture", icon: Monitor },
   { name: "QC Review", href: "/dashboard/qc-review", icon: ClipboardCheck },
   { name: "My Tasks", href: "/dashboard/my-tasks", icon: Target },
+  // Billing is only actionable for the company admin
+  { name: "Subscription", href: "/dashboard/subscription", icon: CreditCard, companyOnly: true },
 ]
 
 export function Sidebar() {
@@ -73,14 +83,9 @@ export function Sidebar() {
     USER: "bg-chart-2 text-white",
   }
 
-  // Calculate trial days remaining
-  const getTrialDaysRemaining = () => {
-    if (!company?.trialEndsAt) return 0
-    const now = new Date()
-    const trialEnd = new Date(company.trialEndsAt)
-    const daysLeft = Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
-    return Math.max(0, daysLeft)
-  }
+  // Live subscription info from the backend (the auth-store company object
+  // doesn't carry trialEndsAt, so this is the reliable source)
+  const { data: subscription } = useSubscriptionStatus()
 
   // Check if current path is profile
   const isProfileActive = pathname === "/dashboard/profile" || pathname.startsWith("/dashboard/profile/")
@@ -136,9 +141,9 @@ export function Sidebar() {
                 </Button>
                 {copied && <span className="text-xs text-chart-2">Copied!</span>}
               </div>
-              {company.plan === "TRIAL" && (
+              {subscription?.status === "TRIAL" && (
                 <Badge variant="outline" className="mt-2 text-chart-3 border-chart-3">
-                  Trial: {getTrialDaysRemaining()} days left
+                  Trial: {subscription.daysRemaining} days left
                 </Badge>
               )}
             </div>
@@ -149,7 +154,9 @@ export function Sidebar() {
         )}
 
         <nav className="flex-1 p-2 space-y-1 overflow-y-auto">
-          {navigation.map((item) => {
+          {navigation
+            .filter((item) => !item.companyOnly || user?.role === "COMPANY")
+            .map((item) => {
             const isActive = pathname === item.href ||
               (item.href !== "/dashboard" && pathname.startsWith(item.href + "/"))
             const NavItem = (

@@ -9,9 +9,10 @@ import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Check, CreditCard, Users, Zap, Loader2 } from "lucide-react"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Check, CreditCard, Users, Zap, Loader2, HardDrive, Receipt, Star } from "lucide-react"
 import { useSubscriptionStatus, useCompanyUserStats, authKeys } from "@/lib/hooks/use-auth"
-import { usePlans, useSubscribeToPlan } from "@/lib/hooks/use-plans"
+import { usePlans, useSubscribeToPlan, useBillingHistory, planKeys } from "@/lib/hooks/use-plans"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import { formatCurrency } from "@/lib/utils"
 import { usePlatformSettings } from "@/lib/hooks/use-platform-settings"
@@ -28,12 +29,21 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 
+function formatBytes(bytes: number): string {
+    if (!bytes || bytes <= 0) return "0 MB"
+    const gb = bytes / (1024 * 1024 * 1024)
+    if (gb >= 1) return `${gb.toFixed(2)} GB`
+    const mb = bytes / (1024 * 1024)
+    return `${mb.toFixed(1)} MB`
+}
+
 export function SubscriptionManagement() {
     const { company, setCompany, setSubscription } = useAuthStore()
     const { data: settings } = usePlatformSettings()
     const { data: plans, isLoading: plansLoading } = usePlans()
     const { data: subscription } = useSubscriptionStatus()
     const { data: userStats } = useCompanyUserStats()
+    const { data: billingHistory, isLoading: billingLoading } = useBillingHistory()
     const subscribeMutation = useSubscribeToPlan()
     const queryClient = useQueryClient()
     const searchParams = useSearchParams()
@@ -71,6 +81,7 @@ export function SubscriptionManagement() {
                     // Invalidate all related queries so the UI re-renders with fresh data
                     await queryClient.invalidateQueries({ queryKey: authKeys.subscription() })
                     await queryClient.invalidateQueries({ queryKey: authKeys.all })
+                    await queryClient.invalidateQueries({ queryKey: planKeys.transactions })
 
                     toast.success("Payment successful! Your plan has been upgraded.")
                 } catch (error) {
@@ -156,6 +167,26 @@ export function SubscriptionManagement() {
                         </div>
                     )}
 
+                    {userStats?.storage && (
+                        <div className="space-y-2">
+                            <div className="flex items-center justify-between text-sm">
+                                <span className="text-muted-foreground flex items-center gap-2">
+                                    <HardDrive className="h-4 w-4" />
+                                    Storage
+                                </span>
+                                <span className="font-medium">
+                                    {formatBytes(userStats.storage.usedBytes)} / {userStats.storage.limitGB} GB
+                                </span>
+                            </div>
+                            <Progress value={userStats.storage.percentUsed} className="h-2" />
+                            <p className="text-xs text-muted-foreground">
+                                {userStats.storage.percentUsed >= 90
+                                    ? "Storage almost full - upgrade your plan for more space"
+                                    : `${userStats.storage.percentUsed}% of your storage used`}
+                            </p>
+                        </div>
+                    )}
+
                     <div className="pt-4 border-t">
                         <p className="text-sm text-muted-foreground mb-1">Days Remaining</p>
                         <p className="text-lg font-semibold">{subscription?.daysRemaining || 0} days</p>
@@ -185,6 +216,10 @@ export function SubscriptionManagement() {
                     <div className="grid gap-6 md:grid-cols-3">
                         {plans?.map((plan) => {
                             const isCurrent = plan.name.toUpperCase() === currentPlanName.toUpperCase()
+                            const yearlySavingsPercent =
+                                plan.monthlyPrice > 0 && plan.yearlyPrice < plan.monthlyPrice * 12
+                                    ? Math.round((1 - plan.yearlyPrice / (plan.monthlyPrice * 12)) * 100)
+                                    : 0
 
                             return (
                                 <Card
@@ -192,11 +227,18 @@ export function SubscriptionManagement() {
                                     className={`relative flex flex-col ${isCurrent ? "border-primary shadow-lg" : ""
                                         }`}
                                 >
-                                    {isCurrent && (
+                                    {isCurrent ? (
                                         <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                                             <Badge className="bg-primary">Current Plan</Badge>
                                         </div>
-                                    )}
+                                    ) : plan.isPopular ? (
+                                        <div className="absolute -top-3 left-1/2 -translate-x-1/2">
+                                            <Badge variant="secondary" className="gap-1">
+                                                <Star className="h-3 w-3" />
+                                                Most Popular
+                                            </Badge>
+                                        </div>
+                                    ) : null}
                                     <CardHeader>
                                         <CardTitle className="text-2xl">{plan.name}</CardTitle>
                                         <div className="flex items-baseline gap-1">
@@ -211,11 +253,14 @@ export function SubscriptionManagement() {
                                             </span>
                                         </div>
                                         <CardDescription className="flex items-center gap-1 text-xs">
-                                            {billingCycle === "monthly" && (
+                                            {billingCycle === "monthly" && yearlySavingsPercent > 0 && (
                                                 <>
                                                     <Zap className="h-3 w-3" />
-                                                    Switch to yearly to save 20%
+                                                    Switch to yearly to save {yearlySavingsPercent}%
                                                 </>
+                                            )}
+                                            {plan.description && (
+                                                <span className="block">{plan.description}</span>
                                             )}
                                         </CardDescription>
                                     </CardHeader>
@@ -224,11 +269,17 @@ export function SubscriptionManagement() {
                                             <Users className="h-4 w-4 text-primary" />
                                             <span className="font-medium">{plan.userLimit} team members</span>
                                         </div>
+                                        {typeof plan.storageLimit === "number" && plan.storageLimit > 0 && (
+                                            <div className="flex items-center gap-2 text-sm">
+                                                <HardDrive className="h-4 w-4 text-primary" />
+                                                <span className="font-medium">{plan.storageLimit} GB storage</span>
+                                            </div>
+                                        )}
 
                                         <div className="space-y-2">
                                             {plan.features.map((feature, idx) => (
                                                 <div key={idx} className="flex items-start gap-2 text-sm">
-                                                    <Check className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
+                                                    <Check className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                                                     <span>{feature}</span>
                                                 </div>
                                             ))}
@@ -250,6 +301,66 @@ export function SubscriptionManagement() {
                     </div>
                 )}
             </div>
+
+            {/* Billing History */}
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2">
+                        <Receipt className="h-5 w-5" />
+                        Billing History
+                    </CardTitle>
+                    <CardDescription>Payments made for your company&apos;s subscription</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {billingLoading ? (
+                        <Skeleton className="h-32 w-full" />
+                    ) : !billingHistory || billingHistory.length === 0 ? (
+                        <p className="text-sm text-muted-foreground py-4 text-center">
+                            No payments yet. Transactions will appear here after your first upgrade.
+                        </p>
+                    ) : (
+                        <div className="overflow-x-auto">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Plan</TableHead>
+                                        <TableHead>Billing Cycle</TableHead>
+                                        <TableHead>Amount</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {billingHistory.map((transaction) => (
+                                        <TableRow key={transaction.id}>
+                                            <TableCell>
+                                                {new Date(transaction.createdAt).toLocaleDateString(undefined, {
+                                                    year: "numeric",
+                                                    month: "short",
+                                                    day: "numeric",
+                                                })}
+                                            </TableCell>
+                                            <TableCell className="font-medium">{transaction.planName}</TableCell>
+                                            <TableCell className="capitalize">{transaction.billingCycle}</TableCell>
+                                            <TableCell>
+                                                {formatCurrency(transaction.amount, settings?.defaultCurrency || "USD")}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge
+                                                    variant={transaction.status === "completed" ? "default" : "secondary"}
+                                                    className="capitalize"
+                                                >
+                                                    {transaction.status}
+                                                </Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
 
             <AlertDialog open={!!confirmPlanId} onOpenChange={(open) => !open && setConfirmPlanId(null)}>
                 <AlertDialogContent>

@@ -11,6 +11,7 @@ export interface SuperadminSettings {
     defaultCurrency: string;
     stripePublicKey: string | null;
     stripeSecretKey: string | null;
+    stripeWebhookSecret: string | null;
     trialDays: number;
     autoRetryFailedPayments: boolean;
     autoInvoiceGeneration: boolean;

@@ -1,4 +1,4 @@
-// src/middleware.ts
+// src/proxy.ts (renamed from middleware.ts — Next.js 16 "proxy" convention)
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
@@ -20,8 +20,16 @@ const authRoutes = [
     '/register/user',
 ];
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
+
+    // Friendly aliases for URLs people commonly type by hand
+    if (pathname === '/superadmin') {
+        return NextResponse.redirect(new URL('/superadmin/dashboard', request.url));
+    }
+    if (pathname === '/login/superadmin' || pathname === '/superadmin-login') {
+        return NextResponse.redirect(new URL('/superadmin/login', request.url));
+    }
 
     // Check for auth token in cookies or from local/session storage (via header)
     // Note: We can only access cookies in middleware, not localStorage

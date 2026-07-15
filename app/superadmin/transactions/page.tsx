@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, Download, ArrowUpRight, ArrowDownRight, DollarSign, TrendingUp, Receipt, AlertCircle } from "lucide-react";
 import { AdminLayout } from "@/components/superadmin/admin-layout";
 import { Button } from "@/components/ui/button";
@@ -57,6 +57,13 @@ function getStatusBadge(status: string) {
 
 export default function Transactions() {
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Deep link: /superadmin/transactions?search=<company name>
+  // (used by "View Invoices" on the subscriptions page)
+  useEffect(() => {
+    const search = new URLSearchParams(window.location.search).get("search")
+    if (search) setSearchQuery(search)
+  }, [])
   const { data } = useSuperadminTransactions();
   const transactions = data ?? [];
   const [typeFilter, setTypeFilter] = useState("all");
