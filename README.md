@@ -268,7 +268,7 @@ If you'd like to contribute to Merit Tracker:
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+This project is licensed under the [MIT License](./LICENSE)..
 
 ## Support
 
