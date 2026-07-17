@@ -7,7 +7,8 @@ import {
     useMyAgents,
     useCompanyAgents,
     useAgentDownloadInfo,
-    useSimulateAgent
+    useSimulateAgent,
+    useDesktopLoginLink
 } from "@/lib/hooks/use-desktop-agent"
 import { useMyScreenshotSummary } from "@/lib/hooks/use-screenshots"
 import { AgentSettings } from "@/components/screen-capture/agent-settings"
@@ -50,6 +51,7 @@ import {
     Bug,
     Loader2,
     Terminal,
+    LogIn,
 } from "lucide-react"
 import { toast } from "sonner"
 import type { Platform } from "@/lib/types/screen-capture"
@@ -68,6 +70,21 @@ export default function ScreenCaptureSettingsPage() {
     const { data: mySummary, isLoading: summaryLoading } = useMyScreenshotSummary()
     const { data: downloadInfo } = useAgentDownloadInfo()
     const { simulateAgent, isPending: isSimulating } = useSimulateAgent()
+    const desktopLoginLink = useDesktopLoginLink()
+
+    // Mint a one-time code and hand it to the installed desktop app via the
+    // merittracker:// protocol — no retyping credentials in the agent
+    const handleDesktopSignIn = async () => {
+        try {
+            const link = await desktopLoginLink.mutateAsync()
+            window.location.href = link.url
+            toast.success("Opening the desktop app... The link is valid for 10 minutes.", {
+                description: "If nothing happens, install the desktop app first using the Download button.",
+            })
+        } catch (error: any) {
+            toast.error(error?.message || "Failed to generate desktop sign-in link")
+        }
+    }
 
     const isAdmin = user?.role === "COMPANY" || user?.role === "QC_ADMIN"
 
@@ -110,6 +127,18 @@ export default function ScreenCaptureSettingsPage() {
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
+                    <Button
+                        variant="outline"
+                        onClick={handleDesktopSignIn}
+                        disabled={desktopLoginLink.isPending}
+                    >
+                        {desktopLoginLink.isPending ? (
+                            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        ) : (
+                            <LogIn className="h-4 w-4 mr-2" />
+                        )}
+                        Sign in to Desktop App
+                    </Button>
                     {/* Development Only: Simulate Agent Button */}
                     {isDevelopment && (
                         <Dialog open={isSimulateOpen} onOpenChange={setIsSimulateOpen}>

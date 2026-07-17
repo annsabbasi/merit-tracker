@@ -87,6 +87,22 @@ export function useMyAgents() {
 }
 
 // ============================================
+// SIGN IN TO DESKTOP APP (one-time deep link)
+// ============================================
+export interface DesktopLoginLink {
+    url: string;
+    qrData: string;
+    code: string;
+    expiresAt: string;
+}
+
+export function useDesktopLoginLink() {
+    return useMutation({
+        mutationFn: () => api.get<DesktopLoginLink>('/desktop-auth/login-url'),
+    });
+}
+
+// ============================================
 // CHECK IF AGENT IS INSTALLED
 // ============================================
 export function useAgentCheckInstalled() {

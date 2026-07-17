@@ -1,7 +1,7 @@
 // app/dashboard/projects/[id]/page.tsx
 "use client"
 
-import { use, useState, useEffect, useCallback } from "react"
+import { use, useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { useAuthStore } from "@/lib/stores/auth-store"
 import {
@@ -157,6 +157,16 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
   const [trackingElapsed, setTrackingElapsed] = useState(0)
   const [activeTab, setActiveTab] = useState("subprojects")
 
+  // Deep link: /dashboard/projects/[id]?tab=chat|tasks|tracker|leaderboard|team
+  // (used by chat notifications to land directly on the chat tab)
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get("tab")
+    const validTabs = ["subprojects", "tasks", "tracker", "leaderboard", "team", "chat"]
+    if (tab && validTabs.includes(tab)) {
+      setActiveTab(tab)
+    }
+  }, [])
+
   // Invite states
   const [memberSearchQuery, setMemberSearchQuery] = useState("")
   const [inviteEmail, setInviteEmail] = useState("")
@@ -229,7 +239,26 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
 
   // Get chat room for this project
   const projectChatRoom = chatRooms?.find(room => room.projectId === id)
-  const { data: chatMessages, refetch: refetchMessages } = useChatMessages(projectChatRoom?.id || "")
+
+  // Regular users can only read/send in rooms they belong to — don't poll
+  // messages (endless 403s) or render the input for non-members
+  const isChatMember =
+    user?.role === "COMPANY" ||
+    user?.role === "QC_ADMIN" ||
+    project?.projectLeadId === user?.id ||
+    !!projectChatRoom?.members?.some((m: any) => m.userId === user?.id)
+
+  const { data: chatMessages, refetch: refetchMessages } = useChatMessages(
+    isChatMember ? projectChatRoom?.id || "" : ""
+  )
+
+  // Keep the chat scrolled to the newest message
+  const chatEndRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (activeTab === "chat" && chatMessages?.length) {
+      chatEndRef.current?.scrollIntoView({ block: "end" })
+    }
+  }, [activeTab, chatMessages?.length])
 
   // Mutations
   const updateProject = useUpdateProject()
@@ -2200,7 +2229,15 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
         {/* CHAT TAB */}
         {/* ============================================ */}
         <TabsContent value="chat" className="space-y-4">
-          {projectChatRoom ? (
+          {projectChatRoom && !isChatMember ? (
+            <Card className="p-8 text-center">
+              <MessageSquare className="h-12 w-12 mx-auto text-muted-foreground" />
+              <p className="mt-4 font-medium text-foreground">You&apos;re not a member of this chat room</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Ask your project lead or an admin to add you to &quot;{projectChatRoom.name}&quot;.
+              </p>
+            </Card>
+          ) : projectChatRoom ? (
             <Card className="h-[500px] flex flex-col">
               <CardHeader className="border-b">
                 <div className="flex items-center justify-between">
@@ -2263,6 +2300,7 @@ export default function ProjectDetailPage({ params }: { params: Promise<{ id: st
                     <p className="text-muted-foreground">No messages yet. Start the conversation!</p>
                   </div>
                 )}
+                <div ref={chatEndRef} />
               </CardContent>
               <div className="p-4 border-t">
                 <div className="flex gap-2">

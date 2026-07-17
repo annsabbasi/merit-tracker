@@ -366,7 +366,7 @@ export default function NotificationsPage() {
         return "/dashboard/sops"
 
       case "CHAT_MESSAGE":
-        return projectLink ?? "/dashboard/projects"
+        return projectLink ? `${projectLink}?tab=chat` : "/dashboard/projects"
 
       case "DEPARTMENT_ASSIGNMENT":
         return metadata.departmentId

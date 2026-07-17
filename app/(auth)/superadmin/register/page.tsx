@@ -3,27 +3,23 @@
 import type React from "react"
 import { useState } from "react"
 import Link from "next/link"
-import { useRouter } from "next/navigation"
 import { useSuperadminRegister } from "@/lib/hooks"
 import { getErrorMessage } from "@/lib/api"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ThemeToggle } from "@/components/theme-toggle"
-import { Loader2, Sparkles, AlertCircle } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Loader2, AlertCircle, Sparkles, Mail, KeyRound } from "lucide-react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { usePlatformSettings } from "@/lib/hooks/use-platform-settings"
-import { toast } from "sonner"
+import { AuthShell, IconInput, PasswordInput } from "@/components/auth/auth-shell"
 
 export default function SuperadminRegisterPage() {
-  const { data: settings } = usePlatformSettings()
   const [formData, setFormData] = useState({
     firstName: "",
     lastName: "",
     email: "",
     password: "",
     confirmPassword: "",
+    secretKey: "",
   })
   const [error, setError] = useState("")
   const [registerMutation] = useState(useSuperadminRegister())
@@ -42,12 +38,19 @@ export default function SuperadminRegisterPage() {
       return
     }
 
+    if (!formData.secretKey.trim()) {
+      setError("Registration secret key is required")
+      return
+    }
+
+    // The secret key is typed by the person registering — never embed it in
+    // the frontend bundle (NEXT_PUBLIC_ vars are visible to every visitor)
     registerMutation.mutate({
       email: formData.email,
       password: formData.password,
       firstName: formData.firstName,
       lastName: formData.lastName,
-      secretKey: process.env.NEXT_PUBLIC_SUPERADMIN_SECRET_KEY || 'merit-tracker-super-secret',
+      secretKey: formData.secretKey,
     } as any) // Cast to any or correct type if available
   }
 
@@ -56,123 +59,130 @@ export default function SuperadminRegisterPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <header className="flex items-center justify-between p-4 border-b border-border">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground font-bold text-sm">
-              {settings?.platformName?.charAt(0) || "W"}F
-            </span>
+    <AuthShell variant="superadmin">
+      <div className="space-y-6">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2 text-primary">
+            <Sparkles className="h-4 w-4" />
+            <span className="text-sm font-medium">Superadmin onboarding</span>
           </div>
-          <span className="font-semibold text-foreground">
-            {settings?.platformName || "WorkFlow Pro"}
-          </span>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">Create a superadmin</h2>
+          <p className="text-sm text-muted-foreground">Set up your platform owner account</p>
         </div>
-        <ThemeToggle />
-      </header>
 
-      <main className="flex-1 flex items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center space-y-2">
-            <div className="flex items-center justify-center gap-2 text-primary">
-              <Sparkles className="h-5 w-5" />
-              <span className="text-sm font-medium">Superadmin onboarding</span>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {(error || registerMutation.isError) && (
+            <Alert variant="destructive">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                {error || getErrorMessage(registerMutation.error)}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="superadmin-first-name">First name</Label>
+              <Input
+                id="superadmin-first-name"
+                className="h-11"
+                placeholder="Jane"
+                value={formData.firstName}
+                onChange={(e) => updateForm("firstName", e.target.value)}
+                disabled={registerMutation.isPending}
+                required
+              />
             </div>
-            <CardTitle className="text-2xl font-bold">Create a superadmin</CardTitle>
-            <CardDescription>Set up your platform owner account</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              {(error || registerMutation.isError) && (
-                <Alert variant="destructive">
-                  <AlertCircle className="h-4 w-4" />
-                  <AlertDescription>
-                    {error || getErrorMessage(registerMutation.error)}
-                  </AlertDescription>
-                </Alert>
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="superadmin-first-name">First name</Label>
-                  <Input
-                    id="superadmin-first-name"
-                    placeholder="Jane"
-                    value={formData.firstName}
-                    onChange={(e) => updateForm("firstName", e.target.value)}
-                    disabled={registerMutation.isPending}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="superadmin-last-name">Last name</Label>
-                  <Input
-                    id="superadmin-last-name"
-                    placeholder="Doe"
-                    value={formData.lastName}
-                    onChange={(e) => updateForm("lastName", e.target.value)}
-                    disabled={registerMutation.isPending}
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="superadmin-email">Email</Label>
-                <Input
-                  id="superadmin-email"
-                  type="email"
-                  placeholder="superadmin@example.com"
-                  value={formData.email}
-                  onChange={(e) => updateForm("email", e.target.value)}
-                  disabled={registerMutation.isPending}
-                  required
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-2">
-                  <Label htmlFor="superadmin-password">Password</Label>
-                  <Input
-                    id="superadmin-password"
-                    type="password"
-                    placeholder="••••••••"
-                    value={formData.password}
-                    onChange={(e) => updateForm("password", e.target.value)}
-                    disabled={registerMutation.isPending}
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="superadmin-confirm">Confirm</Label>
-                  <Input
-                    id="superadmin-confirm"
-                    type="password"
-                    placeholder="••••••••"
-                    value={formData.confirmPassword}
-                    onChange={(e) => updateForm("confirmPassword", e.target.value)}
-                    disabled={registerMutation.isPending}
-                    required
-                  />
-                </div>
-
-              </div>
-
-              <Button type="submit" className="w-full " disabled={registerMutation.isPending}>
-                {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Create superadmin
-              </Button>
-            </form>
-
-            <div className="mt-6 text-center text-sm">
-              <span className="text-muted-foreground">Already have access? </span>
-              <Link href="/superadmin/login" className="text-primary hover:underline font-medium">
-                Sign in
-              </Link>
+            <div className="space-y-2">
+              <Label htmlFor="superadmin-last-name">Last name</Label>
+              <Input
+                id="superadmin-last-name"
+                className="h-11"
+                placeholder="Doe"
+                value={formData.lastName}
+                onChange={(e) => updateForm("lastName", e.target.value)}
+                disabled={registerMutation.isPending}
+                required
+              />
             </div>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="superadmin-email">Email</Label>
+            <IconInput
+              icon={Mail}
+              id="superadmin-email"
+              type="email"
+              placeholder="superadmin@example.com"
+              value={formData.email}
+              onChange={(e) => updateForm("email", e.target.value)}
+              disabled={registerMutation.isPending}
+              required
+              autoComplete="email"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="superadmin-password">Password</Label>
+              <PasswordInput
+                id="superadmin-password"
+                placeholder="Min. 6 characters"
+                value={formData.password}
+                onChange={(e) => updateForm("password", e.target.value)}
+                disabled={registerMutation.isPending}
+                required
+                autoComplete="new-password"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="superadmin-confirm">Confirm</Label>
+              <PasswordInput
+                id="superadmin-confirm"
+                placeholder="Repeat password"
+                value={formData.confirmPassword}
+                onChange={(e) => updateForm("confirmPassword", e.target.value)}
+                disabled={registerMutation.isPending}
+                required
+                autoComplete="new-password"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="superadmin-secret">Registration secret key</Label>
+            <PasswordInput
+              icon={KeyRound}
+              id="superadmin-secret"
+              placeholder="Provided by the platform owner"
+              value={formData.secretKey}
+              onChange={(e) => updateForm("secretKey", e.target.value)}
+              disabled={registerMutation.isPending}
+              required
+            />
+            <p className="text-xs text-muted-foreground">
+              Set as SUPERADMIN_SECRET_KEY on the server. Registration is disabled without it.
+            </p>
+          </div>
+
+          <Button
+            type="submit"
+            size="lg"
+            className="mt-2 w-full cursor-pointer"
+            disabled={registerMutation.isPending}
+          >
+            {registerMutation.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Create superadmin
+          </Button>
+        </form>
+
+        <div className="text-center text-sm">
+          <span className="text-muted-foreground">Already have access? </span>
+          <Link href="/superadmin/login" className="font-medium text-primary hover:underline">
+            Sign in
+          </Link>
+        </div>
+      </div>
+    </AuthShell>
   )
 }
