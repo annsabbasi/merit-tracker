@@ -277,3 +277,7 @@ For support and questions, please [add contact information or issue tracker link
 ---
 
 **Important:** Make sure to install and run the desktop monitoring application before starting any time-tracked work sessions. The screen monitoring feature is essential for accurate time tracking and productivity measurement.
+
+---
+
+**Last Updated:** July 25, 2026 - System optimization and performance improvements
